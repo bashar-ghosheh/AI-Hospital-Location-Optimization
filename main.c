@@ -1,8 +1,8 @@
 /*
- * Amro Qutna 1231229 sec 1
- * Bashar Ghosheh 1230368 sec 1
+ * Amro Qutna
+ * Bashar Ghosheh
  *
- * Dr. Yazzan Abu Farha
+ * Dr. Yazan Abu Farha
  * AI project: Hospital location optimization
  */
 

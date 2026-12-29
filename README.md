@@ -1,95 +1,82 @@
 # AI Hospital Location Optimization
 
-A comparison of **Hill Climbing (HC)** and **Simulated Annealing (SA)** for solving a facility-location problem: deciding which candidate sites, out of a set of possible locations, should have a hospital built on them so that patient travel distance and construction cost are jointly minimized.
+Comparison of **Hill Climbing (HC)** and **Simulated Annealing (SA)** on a facility-location optimization problem implemented in C, paired with a Python analysis and visualization pipeline.
 
-Built for the AI course project (Dr. Yazzan Abu Farha) by Amro Qutna and Bashar Ghosheh.
+Built by **Amro Qutna** and **Bashar Ghosheh** for Artificial Intelligence (ENCS3340, Dr. Yazan Abu Farha, Birzeit University).
 
-## Problem formulation
+## Problem Formulation
 
-- **100 population points**, each with coordinates on a 100×100 grid and a random weight (1–10) representing how many people live there.
-- **100 candidate hospital sites**, also randomly placed on the same grid.
-- A **binary state vector** of length 100 encodes the solution: `state[j] = 1` means a hospital is built at candidate site `j`.
-- **Objective function** to minimize:
+- **100 population points** placed on a `100 × 100` grid, each with a random population weight (`1–10`).
+- **100 candidate hospital sites** on the same grid.
+- **State encoding:** binary vector of length 100 (`state[j] = 1` opens a hospital at candidate `j`).
+- **Objective function to minimize:**
 
-  ```
-  cost(state) = Σ (weight_i × distance to nearest open hospital) + λ × (number of open hospitals)
-  ```
-
-  The first term is the total weighted travel distance patients must cover. The second term penalizes building more hospitals, with `λ` controlling the tradeoff between accessibility and construction cost. If no hospital is open, the state is infeasible and receives a large penalty cost.
-
-The experiment sweeps over four values of `λ` (1, 10, 50, 100) to see how the penalty weight shifts the optimal number and placement of hospitals.
-
-## Algorithms
-
-**Hill Climbing**
-- Starts from a random state (each site independently has a 15% chance of being open).
-- At each iteration, flips one random bit (opens/closes one hospital) and keeps the change only if it strictly lowers the cost.
-- Runs for a fixed number of iterations (500) and returns the best state seen.
-
-**Simulated Annealing**
-- Same random start and single-bit-flip neighbor generation.
-- Always accepts improving moves; accepts worsening moves with probability `exp(-Δcost / T)`.
-- Temperature starts at `T = 1000` and cools geometrically (`T *= 0.95`) each iteration until it becomes negligible, allowing more exploration early on and converging to hill-climbing-like behavior later.
-
-For each `λ`, both algorithms are run **10 times** to measure average solution quality, average runtime, and stability (variance across runs), plus a head-to-head win/loss/tie count.
-
-## Project structure
-
-```
-.
-├── main.c              # C implementation: problem setup, HC, SA, benchmarking, CSV export
-├── visualize.py         # Python script: reads the CSVs and produces all analysis plots
-├── metrics.csv          # (generated) per-run results for HC/SA across all λ values
-├── population.csv       # (generated) population point coordinates and weights
-├── candidates.csv        # (generated) candidate site coordinates + HC/SA selection at λ=50
-└── *.png                 # (generated) output plots from visualize.py
-```
-
-> Note: adjust the filenames above (`main.c`, `visualize.py`) if your local copies are named differently — these are the two source files the project consists of.
-
-## How it works — pipeline
-
-1. **`main.c`** generates the random population/candidate data (seeded with `srand(368)` for reproducibility), runs HC and SA 10 times each for every `λ` in `{1, 10, 50, 100}`, and prints a summary comparison table to the console.
-2. It also exports three CSV files for downstream analysis:
-   - `metrics.csv` — one row per (algorithm, λ, run) with hospitals built, total cost, and execution time.
-   - `population.csv` — the population points and their weights.
-   - `candidates.csv` — candidate site coordinates and whether each was selected by HC and/or SA, captured specifically at `λ = 50` (a balanced middle ground between too few and too many hospitals).
-3. **`visualize.py`** loads these CSVs with pandas and produces 7 plots with matplotlib/seaborn:
-   1. `λ` vs. number of hospitals built
-   2. `λ` vs. total patient travel distance
-   3. `λ` vs. final objective cost
-   4. Average execution time comparison (HC vs. SA)
-   5. Stability/variance of final cost across runs, faceted by `λ`
-   6. Geographic map of population points and the hospitals HC/SA selected at `λ = 50`
-   7. A parameter-tuning study on SA's cooling rate `α` (tested at 0.99, 0.999, 0.9999), showing cost convergence per iteration
-
-## Requirements
-
-- **C**: any standard C compiler (gcc/clang), uses only the standard library (`stdio.h`, `stdlib.h`, `string.h`, `math.h`, `time.h`).
-- **Python 3** with:
-  ```
-  pandas
-  numpy
-  matplotlib
-  seaborn
+  ```text
+  cost(state) = sum(weight_i * distance_to_nearest_open_hospital) + lambda * (number of open hospitals)
   ```
 
-## Running it
+  States with zero open hospitals receive a large infeasibility penalty. Sweeping `lambda` over `{1, 10, 50, 100}` evaluates the tradeoff between travel distance and hospital construction cost.
+
+## Algorithms and Tech Stack
+
+- **C (`main.c`, standard library only):**
+  - Reproducible synthetic grid generation (`srand(368)`).
+  - **Hill Climbing:** random initial state (15% open probability), single-bit-flip neighbors, 500 iterations, accepts strictly improving moves.
+  - **Simulated Annealing:** same neighbor operator, initial temperature `T = 1000.0`, geometric cooling `alpha = 0.95`, accepts worse moves with probability `exp(-delta / T)`.
+  - Runs 10 independent trials per `lambda` for both algorithms and exports `metrics.csv`, `population.csv`, and `candidates.csv` (snapshot captured at `lambda = 50`).
+- **Python (`main.py` — pandas, numpy, matplotlib, seaborn):**
+  - Reads the exported CSVs and generates 7 analysis figures (`1_lambda_vs_hospitals.png` through `7_sa_alpha_tuning.png`), including a separate cooling-rate study (`alpha` in `{0.99, 0.999, 0.9999}`).
+
+## Benchmark Results (from `metrics.csv`, 10 Runs per `lambda`)
+
+| `lambda` | HC Avg Hospitals | SA Avg Hospitals | HC Avg Cost (± SD) | SA Avg Cost (± SD) | SA Cost Change vs HC | HC Avg Time (s) | SA Avg Time (s) | Head-to-Head Wins (SA / HC) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| 1 | 57.5 | 57.3 | 2836.73 (± 7.47) | 2833.29 (± 1.12) | -0.12% | 0.127 | 0.154 | 9 / 1 |
+| 10 | 46.2 | 45.7 | 3313.57 (± 19.51) | 3302.83 (± 6.40) | -0.32% | 0.094 | 0.127 | 7 / 3 |
+| 50 | 26.7 | 27.0 | 4758.04 (± 45.48) | 4758.07 (± 59.23) | +0.00% | 0.060 | 0.076 | 5 / 5 |
+| 100 | 22.0 | 21.7 | 6096.24 (± 50.10) | 6057.51 (± 83.61) | -0.64% | 0.049 | 0.070 | 7 / 3 |
+
+- Simulated Annealing lowered mean objective cost by **0.12%**, **0.32%**, and **0.64%** at `lambda = 1, 10, 100` respectively, while tying Hill Climbing on average at `lambda = 50` (4758.07 vs 4758.04, 5 wins each).
+- SA consistently took ~21%–43% longer per run because evaluating and accepting uphill moves keeps exploration active across cooling steps.
+
+### Key Plots
+
+![Objective Cost vs Lambda](plots/3_lambda_vs_cost.png)
+
+![Geographic Map of Selected Hospitals at Lambda 50](plots/6_map_visualization.png)
+
+![Simulated Annealing Cooling Rate Tuning](plots/7_sa_alpha_tuning.png)
+
+All 7 pre-generated figures are in [`plots/`](plots/), and the full write-up is in [`Report AI Project.pdf`](Report%20AI%20Project.pdf).
+
+## Build and Run
 
 ```bash
-# 1. Compile and run the C simulation — generates the CSV files
-gcc -O2 -o hospital_sim main.c -lm
+# 1. Compile and run the C benchmark (generates metrics.csv, population.csv, candidates.csv)
+gcc -O2 -Wall -Wextra main.c -o hospital_sim -lm
 ./hospital_sim
 
-# 2. Generate all plots from the results
+# 2. Regenerate all 7 plots in the current directory
+python -m venv .venv
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+# Linux/macOS: source .venv/bin/activate
 pip install pandas numpy matplotlib seaborn
-python visualize.py
+python main.py
 ```
 
-The console output from step 1 prints a per-`λ` summary (average hospitals opened, average cost, average runtime, and HC-vs-SA win count) for a quick numeric comparison, while step 2 produces the visual analysis as PNG files in the same directory.
+## Project Structure
 
-## Key findings (from the benchmark design)
+- `main.c` — C implementation of problem generator, Hill Climbing, Simulated Annealing, and CSV export
+- `main.py` — Python visualization script and SA `alpha` cooling-schedule experiment
+- `metrics.csv`, `population.csv`, `candidates.csv` — benchmark outputs from the reference run
+- `plots/` — 7 generated PNG analysis plots
+- [`Report AI Project.pdf`](Report%20AI%20Project.pdf) — full project report
 
-- Increasing `λ` pushes both algorithms toward opening fewer hospitals, trading off patient travel distance against construction cost.
-- Simulated Annealing's ability to accept temporarily worse moves lets it escape local optima that pure Hill Climbing gets stuck in, generally yielding lower-cost solutions at the expense of longer runtime.
-- The cooling rate `α` in SA controls the exploration/exploitation tradeoff: slower cooling (`α` closer to 1) explores more before converging, at the cost of more iterations.
+## What We Learned
+
+- On moderate-size facility-location instances (`N=100, M=100`), stochastic local search (HC) already lands close to SA's objective values, so SA's advantage shows up mostly in tighter variance at low `lambda` and modest cost reductions at higher penalty weights, at a measurable runtime cost.
+- Tuning SA's cooling rate `alpha` directly controls whether the search escapes local optima before freezing; rapid cooling converges almost like greedy hill climbing.
+
+## License
+
+[MIT](LICENSE)
